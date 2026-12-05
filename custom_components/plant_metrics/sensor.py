@@ -26,9 +26,22 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_WEATHER_HUB
+from .const import (
+    CONF_ENTRY_TYPE,
+    DOMAIN,
+    ENTRY_TYPE_MOS_SERVER,
+    ENTRY_TYPE_WEATHER_HUB,
+)
 from .coordinator import PlantBlockCoordinator, WeatherHubCoordinator
 from .entity import PlantMetricsBlockEntity, PlantMetricsWeatherHubEntity
+from .mos_client import (
+    MOS_HAZARD_SENSORS,
+    MOS_SEASONAL_SENSORS,
+    MOS_VERIFICATION_SENSORS,
+    MosSensorSpec,
+    MosServerCoordinator,
+    PlantMetricsMosEntity,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -544,7 +557,16 @@ async def async_setup_entry(
     coordinator = hass.data[DOMAIN][entry.entry_id]
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_WEATHER_HUB)
 
-    if entry_type == ENTRY_TYPE_WEATHER_HUB:
+    if entry_type == ENTRY_TYPE_MOS_SERVER:
+        async_add_entities(
+            PlantMetricsMosSensor(coordinator, spec)
+            for spec in (
+                *MOS_VERIFICATION_SENSORS,
+                *MOS_HAZARD_SENSORS,
+                *MOS_SEASONAL_SENSORS,
+            )
+        )
+    elif entry_type == ENTRY_TYPE_WEATHER_HUB:
         async_add_entities(
             PlantMetricsHubSensor(coordinator, desc) for desc in HUB_SENSORS
         )
@@ -610,3 +632,28 @@ class PlantMetricsBlockSensor(PlantMetricsBlockEntity, SensorEntity):
         if not self.coordinator.data or not self.entity_description.attr_fn:
             return None
         return self.entity_description.attr_fn(self.coordinator.data)
+
+
+class PlantMetricsMosSensor(PlantMetricsMosEntity, SensorEntity):
+    """Sensor entity attached to Verification, Adverse Hazards, or Seasonal Climate Outlook device."""
+
+    entity_description: MosSensorSpec
+
+    def __init__(
+        self, coordinator: MosServerCoordinator, spec: MosSensorSpec
+    ) -> None:
+        super().__init__(coordinator, spec.device_group, spec.key)
+        self.entity_description = spec
+
+    def _section_dict(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get(self.entity_description.section) or {}
+
+    @property
+    def native_value(self) -> float | int | None:
+        return self._section_dict().get(self.entity_description.value_key)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.attrs_fn is None:
+            return None
+        return self.entity_description.attrs_fn(self._section_dict())

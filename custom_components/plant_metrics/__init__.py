@@ -9,6 +9,7 @@ from .const import (
     CONF_ENTRY_TYPE,
     CONF_WEATHER_HUB_ENTRY_ID,
     DOMAIN,
+    ENTRY_TYPE_MOS_SERVER,
     ENTRY_TYPE_PLANT_BLOCK,
     ENTRY_TYPE_WEATHER_HUB,
     SERVICE_LOG_IRRIGATION,
@@ -39,10 +40,18 @@ try:
         Platform.BUTTON,
         Platform.NUMBER,
     ]
+
+    MOS_PLATFORMS: list[Any] = [
+        Platform.WEATHER,
+        Platform.SENSOR,
+        Platform.BINARY_SENSOR,
+        Platform.BUTTON,
+    ]
 except ModuleNotFoundError:  # Allows running pure-Python calculation tests outside HA
     vol = None  # type: ignore[assignment]
     HUB_PLATFORMS = []
     BLOCK_PLATFORMS = []
+    MOS_PLATFORMS = []
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,7 +63,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_WEATHER_HUB)
 
-    if entry_type == ENTRY_TYPE_WEATHER_HUB:
+    if entry_type == ENTRY_TYPE_MOS_SERVER:
+        from .mos_client import MosServerCoordinator
+
+        mos_coord = MosServerCoordinator(hass, entry)
+        await mos_coord.async_config_entry_first_refresh()
+        hass.data[DOMAIN][entry.entry_id] = mos_coord
+        await hass.config_entries.async_forward_entry_setups(entry, MOS_PLATFORMS)
+    elif entry_type == ENTRY_TYPE_WEATHER_HUB:
         coordinator = WeatherHubCoordinator(hass, entry)
         await coordinator.async_setup()
         hass.data[DOMAIN][entry.entry_id] = coordinator
@@ -88,13 +104,16 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a Plant & Orchard Metrics config entry."""
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_WEATHER_HUB)
-    platforms = (
-        HUB_PLATFORMS if entry_type == ENTRY_TYPE_WEATHER_HUB else BLOCK_PLATFORMS
-    )
+    if entry_type == ENTRY_TYPE_MOS_SERVER:
+        platforms = MOS_PLATFORMS
+    elif entry_type == ENTRY_TYPE_WEATHER_HUB:
+        platforms = HUB_PLATFORMS
+    else:
+        platforms = BLOCK_PLATFORMS
     unload_ok = await hass.config_entries.async_unload_platforms(entry, platforms)
     if unload_ok:
         coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
-        if coordinator is not None:
+        if coordinator is not None and hasattr(coordinator, "async_shutdown"):
             await coordinator.async_shutdown()
     return unload_ok
 

@@ -24,7 +24,7 @@ A custom **Home Assistant** integration that transforms weather station and soil
 
 ---
 
-## Two-Tier Architecture
+## Three-Tier Architecture
 
 1. **Weather Station Hub (`weather_hub`)**
    - Binds to your weather station entities (Temperature, Humidity, Wind Speed, Wind Gust, Solar Radiation, Barometric Pressure, Rain Rate, Daily Rain, UV Index, Elevation). Multiple hubs can be configured for different microclimate zones.
@@ -61,7 +61,14 @@ A custom **Home Assistant** integration that transforms weather station and soil
        - **Fruit Rot & Winter Desiccation Risk (`%`)**: Monilinia/Botrytis/Hull Rot, Sweet Cherry Rain-Induced Cracking Risk, and **Thuja / Conifer Winter Sunscald / Physiological Desiccation**
        - **Early-Season Pest Status ($\text{GDD}_{6.0}$)**: Hazelnut Big Bud Mite, Apple Blossom Weevil, Almond Peach Twig Borer, Black Cherry Aphid, Thuja Leafminer & Scale
        - **Mid-Season Pest Status ($\text{GDD}_{7.0}$ + Soil Temp / VPD)**: Hazelnut Weevil, Apple Sawfly, Almond Seed Wasp, European Cherry Fruit Fly (*Rhagoletis cerasi*), Conifer Spider Mite
-       - **Late-Season Pest Status ($\text{GDD}_{10.0}$)**: Apple Codling Moth, Almond Oriental Fruit Moth, Cherry Spotted Wing Drosophila (*Drosophila suzukii*), Hazelnut Filbertworm & BMSB, Thuja Bark & Jewel Beetles
+         - **Late-Season Pest Status ($\text{GDD}_{10.0}$)**: Apple Codling Moth, Almond Oriental Fruit Moth, Cherry Spotted Wing Drosophila (*Drosophila suzukii*), Hazelnut Filbertworm & BMSB, Thuja Bark & Jewel Beetles
+
+3. **MOS Weather, Verification, Hazard & Seasonal Forecast Server (`mos_server`, optional)**
+   - Connects to a self-hosted **Agro Weather MOS** microservice (LightGBM Quantile Residual MOS + multi-model NWP / AI Super-Ensemble + real-time Blitzortung lightning & radar nowcasting + 50-member ECMWF SEAS5 seasonal QDM downscaling), syncing live local station readings and creating **4 strictly separated Home Assistant Devices**:
+     - **`{Site} MOS Weather`**: Standard `weather.*` entities (`Open-Field / Orchard Forecast` & `Sheltered / Container Zone Forecast`) with 15-day daily and 120-hour hourly microclimate-calibrated forecasts.
+     - **`{Site} Forecast Accuracy & Errors`**: Rolling `MAE`, `RMSE`, `Bias`, overnight $T_{\min}$ error, `Rain Brier Score`, `P10–P90` interval coverage, skill gain vs. global NWP & external providers, `Model Drift` binary sensor, and `Refresh` / `Retrain` buttons.
+     - **`{Site} Adverse Weather Hazards`**: Numeric risk (`%`, °C, m/s, kPa, mm, km, min) & binary warning sensors for `0–90m` Thunderstorm / Lightning / Squall Nowcast (`Blitzortung` + `RainViewer`), `24h`/`72h` Frost, Container Root-Zone Freeze, Winter Physiological Desiccation & Conifer Sunscald, Strong Wind, Dry Hot Wind / Heat Stress, Freezing Rain / Glaze Ice, Heavy Rain, and Suitable Foliar Spray Windows.
+     - **`{Site} Seasonal Climate Outlook`**: Rolling 3-month & 6-month `P10 / P50 / P90` precipitation, drought tercile risk, wet-season odds, seasonal $\text{ET}_0$, climatic water balance ($\text{Rain} - \text{ET}_0$), temperature anomaly, and `Seasonal Drought Warning`.
 
 ---
 
@@ -71,5 +78,4 @@ A custom **Home Assistant** integration that transforms weather station and soil
 2. Add custom repository `https://github.com/ofedotov/plant-metrics` with category **Integration**.
 3. Install **Plant & Orchard Metrics** and restart Home Assistant.
 4. Go to **Settings -> Devices & Services -> Add Integration -> Plant & Orchard Metrics**:
-   - First configure your **Weather Station Hub**.
-   - Then add one or more **Plant / Orchard Blocks**.
+   - Configure a **Weather Station Hub**, one or more **Plant / Orchard Blocks**, and optionally a **MOS Weather & Hazard Forecast Server**.

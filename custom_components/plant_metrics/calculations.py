@@ -39,26 +39,26 @@ def clamp(val: float, low: float, high: float) -> float:
 def to_celsius(value: float, unit: str | None) -> float:
     """Convert temperature to Celsius."""
     if unit and ("f" in unit.lower() or "°f" in unit.lower()):
-        return (value - 32.0) * 5.09.0
+        return (value - 32.0) * 5.0 / 9.0
     return value
 
 
 def to_wind_ms(value: float, unit: str | None) -> float:
     """Convert wind speed to m/s."""
     if not unit:
-        return value3.6
+        return value / 3.6
     u = unit.lower().strip()
     if u in ("m/s", "mps"):
         return value
     if u in ("km/h", "kmh", "kph"):
-        return value3.6
+        return value / 3.6
     if u in ("mph", "mi/h"):
         return value * 0.44704
     if u in ("kn", "kt", "knots"):
         return value * 0.514444
     if u in ("ft/s", "fps"):
         return value * 0.3048
-    return value3.6
+    return value / 3.6
 
 
 def to_solar_wm2(value: float, unit: str | None) -> float:
@@ -67,9 +67,9 @@ def to_solar_wm2(value: float, unit: str | None) -> float:
         return max(0.0, value)
     u = unit.lower().strip()
     if u in ("lx", "lux"):
-        return max(0.0, value120.0)
+        return max(0.0, value / 120.0)
     if u in ("klx",):
-        return max(0.0, (value * 1000.0)120.0)
+        return max(0.0, (value * 1000.0) / 120.0)
     return max(0.0, value)
 
 
@@ -110,13 +110,13 @@ def to_mm(value: float, unit: str | None) -> float:
 
 def calc_saturation_vapor_pressure_kpa(temp_c: float) -> float:
     """Calculate saturation vapor pressure (es) in kPa using Tetens equation."""
-    return 0.61078 * math.exp((17.27 * temp_c)(temp_c + 237.3))
+    return 0.61078 * math.exp((17.27 * temp_c) / (temp_c + 237.3))
 
 
 def calc_actual_vapor_pressure_kpa(temp_c: float, rh_pct: float) -> float:
     """Calculate actual vapor pressure (ea) in kPa."""
     rh = clamp(rh_pct, 1.0, 100.0)
-    return calc_saturation_vapor_pressure_kpa(temp_c) * (rh100.0)
+    return calc_saturation_vapor_pressure_kpa(temp_c) * (rh / 100.0)
 
 
 def calc_air_vpd_kpa(temp_c: float, rh_pct: float) -> float:
@@ -139,12 +139,12 @@ def estimate_canopy_temperature_c(
     vpd_air = calc_air_vpd_kpa(air_temp_c, rh_pct)
 
     # Radiative heating term reduced by convective wind cooling
-    radiative_offset = ((solar - 180.0)380.0)(1.0 + 0.35 * wind)
+    radiative_offset = ((solar - 180.0) / 380.0) / (1.0 + 0.35 * wind)
 
     # Transpirational cooling term based on species stomatal closure threshold
     closure_threshold = max(0.8, vpd_closure_kpa)
     if vpd_air <= closure_threshold:
-        transpiration_cooling = -0.9 * (vpd_airclosure_threshold)
+        transpiration_cooling = -0.9 * (vpd_air / closure_threshold)
     else:
         transpiration_cooling = -0.9 * max(
             0.15, 1.0 - (vpd_air - closure_threshold) * 0.5
@@ -168,8 +168,8 @@ def calc_canopy_vpd_kpa(
 def calc_dew_point_c(temp_c: float, rh_pct: float) -> float:
     """Calculate Dew Point temperature (°C) via Magnus formula."""
     rh = clamp(rh_pct, 1.0, 100.0)
-    gamma = math.log(rh100.0) + (17.27 * temp_c)(temp_c + 237.3)
-    dew_point = (237.3 * gamma)(17.27 - gamma)
+    gamma = math.log(rh / 100.0) + (17.27 * temp_c) / (temp_c + 237.3)
+    dew_point = (237.3 * gamma) / (17.27 - gamma)
     return round(dew_point, 2)
 
 
@@ -205,7 +205,7 @@ def calc_dli_increment_mol(ppfd_umol: float, dt_seconds: float) -> float:
     """Calculate incremental Daily Light Integral (mol/m²) over dt_seconds."""
     if dt_seconds <= 0 or ppfd_umol <= 0:
         return 0.0
-    return (ppfd_umol * dt_seconds)1_000_000.0
+    return (ppfd_umol * dt_seconds) / 1_000_000.0
 
 
 # -----------------------------------------------------------------------------
@@ -215,7 +215,7 @@ def calc_dli_increment_mol(ppfd_umol: float, dt_seconds: float) -> float:
 
 def calc_atmospheric_pressure_kpa_from_elevation(elevation_m: float) -> float:
     """Estimate atmospheric pressure (kPa) from site elevation (m)."""
-    return 101.3 * (((293.0 - 0.0065 * elevation_m)293.0) ** 5.26)
+    return 101.3 * (((293.0 - 0.0065 * elevation_m) / 293.0) ** 5.26)
 
 
 def calc_fao56_hourly_et0_mm(
@@ -236,7 +236,7 @@ def calc_fao56_hourly_et0_mm(
     es = calc_saturation_vapor_pressure_kpa(temp_c)
     ea = calc_actual_vapor_pressure_kpa(temp_c, rh_pct)
     vpd = max(0.0, es - ea)
-    delta = (4098.0 * es)((temp_c + 237.3) ** 2)
+    delta = (4098.0 * es) / ((temp_c + 237.3) ** 2)
 
     rs_mj_h = max(0.0, solar_rad_wm2) * 0.0036
     rns = (1.0 - 0.23) * rs_mj_h
@@ -246,7 +246,7 @@ def calc_fao56_hourly_et0_mm(
 
     is_daytime = solar_rad_wm2 > 15.0
     if is_daytime:
-        rel_solar = clamp(solar_rad_wm2650.0, 0.25, 1.0)
+        rel_solar = clamp(solar_rad_wm2 / 650.0, 0.25, 1.0)
         fcd = clamp(1.35 * rel_solar - 0.35, 0.05, 1.0)
     else:
         fcd = 0.6
@@ -259,14 +259,14 @@ def calc_fao56_hourly_et0_mm(
 
     numerator = (
         0.408 * delta * (rn - g_flux)
-        + gamma * (37.0(temp_c + 273.0)) * u2 * vpd
+        + gamma * (37.0 / (temp_c + 273.0)) * u2 * vpd
     )
     denominator = delta + gamma * (1.0 + cd * u2)
 
     if denominator <= 0:
         return 0.0
 
-    et0_mm_h = numeratordenominator
+    et0_mm_h = numerator / denominator
     return round(max(0.0, et0_mm_h), 4)
 
 
@@ -308,7 +308,7 @@ def calc_gdd_increment(
         return 0.0
     effective_temp = min(temp_c, upper_c)
     degree_days_per_day = max(0.0, effective_temp - base_c)
-    return degree_days_per_day * (dt_seconds86400.0)
+    return degree_days_per_day * (dt_seconds / 86400.0)
 
 
 def infer_plant_phenology_stage(
@@ -365,10 +365,10 @@ def evaluate_chill_and_bloom_sync(
 ) -> tuple[str, dict[str, Any]]:
     """Evaluate primary vs. secondary/pollinizer chill fulfillment and bloom synchronization."""
     primary_pct = round(
-        clamp((chill_unitsmax(1.0, primary_target)) * 100.0, 0.0, 100.0), 1
+        clamp((chill_units / max(1.0, primary_target)) * 100.0, 0.0, 100.0), 1
     )
     secondary_pct = round(
-        clamp((chill_unitsmax(1.0, secondary_target)) * 100.0, 0.0, 100.0), 1
+        clamp((chill_units / max(1.0, secondary_target)) * 100.0, 0.0, 100.0), 1
     )
     gap_pct = round(secondary_pct - primary_pct, 1)
 
@@ -445,8 +445,8 @@ def evaluate_wind_pollination_window(
     if temp_c < 4.0:
         return False, 10.0, "Too cold (<4°C): anther dehiscence is inhibited."
 
-    temp_score = clamp((temp_c - 4.0)8.0, 0.2, 1.0) * 100.0
-    rh_score = clamp((85.0 - rh_pct)30.0, 0.1, 1.0) * 100.0
+    temp_score = clamp((temp_c - 4.0) / 8.0, 0.2, 1.0) * 100.0
+    rh_score = clamp((85.0 - rh_pct) / 30.0, 0.1, 1.0) * 100.0
 
     if wind_speed_kmh < 2.0:
         wind_score = 30.0
@@ -494,9 +494,9 @@ def evaluate_insect_pollination_window(
     if 15.0 <= temp_c <= 26.0:
         temp_score = 100.0
     elif 10.0 <= temp_c < 15.0:
-        temp_score = 25.0 + ((temp_c - 10.0)5.0) * 75.0
+        temp_score = 25.0 + ((temp_c - 10.0) / 5.0) * 75.0
     elif 26.0 < temp_c <= 34.0:
-        temp_score = max(20.0, 100.0 - ((temp_c - 26.0)8.0) * 80.0)
+        temp_score = max(20.0, 100.0 - ((temp_c - 26.0) / 8.0) * 80.0)
     else:
         temp_score = 15.0
 
@@ -504,10 +504,10 @@ def evaluate_insect_pollination_window(
     if wind_speed_kmh <= 12.0:
         wind_score = 100.0
     else:
-        wind_score = max(10.0, 100.0 - ((wind_speed_kmh - 12.0)13.0) * 90.0)
+        wind_score = max(10.0, 100.0 - ((wind_speed_kmh - 12.0) / 13.0) * 90.0)
 
     # Solar score (optimal >= 200 W/m²)
-    solar_score = clamp(solar_rad_wm2200.0, 0.3, 1.0) * 100.0
+    solar_score = clamp(solar_rad_wm2 / 200.0, 0.3, 1.0) * 100.0
 
     # Humidity score (nectar concentration optimal at 40-80% RH)
     rh_score = 100.0 if 35.0 <= rh_pct <= 82.0 else 65.0
@@ -725,7 +725,7 @@ def calc_virtual_leaf_wetness_pct(
     dt_seconds: float,
 ) -> float:
     """Estimate canopy leaf/needle surface wetness (0-100%) from weather station data."""
-    dt_hours = clamp(dt_seconds3600.0, 0.001, 2.0)
+    dt_hours = clamp(dt_seconds / 3600.0, 0.001, 2.0)
     dew_depression = max(0.0, temp_c - dew_point_c)
 
     if rain_rate_mmh >= 0.2:
@@ -809,7 +809,7 @@ def evaluate_primary_disease_risk(
             if 15.0 <= temp_c <= 24.0
             else (13.0 if 10.0 <= temp_c < 15.0 else 20.0)
         )
-        lwd_factor = clamp(lwd_hoursmills_hours_required, 0.0, 1.0)
+        lwd_factor = clamp(lwd_hours / mills_hours_required, 0.0, 1.0)
     elif species == SPECIES_ALMOND:
         # Monilinia laxa Blossom Blight & Shot Hole peak during Bloom & Petal Fall
         stage_weights = {
@@ -823,7 +823,7 @@ def evaluate_primary_disease_risk(
             STAGE_PRE_HARVEST: 0.45,
             STAGE_POST_HARVEST: 0.25,
         }
-        lwd_factor = clamp(lwd_hours12.0, 0.0, 1.0)
+        lwd_factor = clamp(lwd_hours / 12.0, 0.0, 1.0)
     elif species == SPECIES_THUJA:
         # Phomopsis & Kabatina infect emerging spring scales & autumn wounds in wet weather
         stage_weights = {
@@ -837,7 +837,7 @@ def evaluate_primary_disease_risk(
             STAGE_PRE_HARVEST: 0.55,
             STAGE_POST_HARVEST: 0.45,
         }
-        lwd_factor = clamp(lwd_hours14.0, 0.0, 1.0)
+        lwd_factor = clamp(lwd_hours / 14.0, 0.0, 1.0)
     else:
         # Hazelnut & Generic
         stage_weights = {
@@ -851,7 +851,7 @@ def evaluate_primary_disease_risk(
             STAGE_PRE_HARVEST: 0.25,
             STAGE_POST_HARVEST: 0.65,
         }
-        lwd_factor = clamp(lwd_hours15.0, 0.0, 1.0)
+        lwd_factor = clamp(lwd_hours / 15.0, 0.0, 1.0)
 
     stage_factor = stage_weights.get(stage, 0.5)
     if temp_c < 4.0 or temp_c > 31.0:
@@ -859,11 +859,11 @@ def evaluate_primary_disease_risk(
     elif 13.0 <= temp_c <= 24.0:
         temp_factor = 1.0
     elif temp_c < 13.0:
-        temp_factor = (temp_c - 4.0)9.0
+        temp_factor = (temp_c - 4.0) / 9.0
     else:
-        temp_factor = (31.0 - temp_c)7.0
+        temp_factor = (31.0 - temp_c) / 7.0
 
-    rain_bonus = clamp(rain_daily_mm5.0, 0.0, 0.35)
+    rain_bonus = clamp(rain_daily_mm / 5.0, 0.0, 0.35)
     raw_risk = (
         (0.75 * lwd_factor + rain_bonus)
         * temp_factor
@@ -908,7 +908,7 @@ def evaluate_foliar_disease_risk(
             STAGE_POST_HARVEST: 0.50,
         }
         wet_or_humid = clamp(
-            (mildew_favorable_hours24.0) * 0.6 + (lwd_hours12.0) * 0.5, 0.0, 1.0
+            (mildew_favorable_hours / 24.0) * 0.6 + (lwd_hours / 12.0) * 0.5, 0.0, 1.0
         )
     else:
         stage_weights = {
@@ -922,7 +922,7 @@ def evaluate_foliar_disease_risk(
             STAGE_PRE_HARVEST: 0.65,
             STAGE_POST_HARVEST: 0.25,
         }
-        wet_or_humid = clamp(mildew_favorable_hours22.0, 0.0, 1.0)
+        wet_or_humid = clamp(mildew_favorable_hours / 22.0, 0.0, 1.0)
 
     stage_factor = stage_weights.get(stage, 0.5)
     instant_boost = 0.15 if (16.0 <= temp_c <= 28.0 and rh_pct >= 65.0) else 0.0
@@ -956,13 +956,13 @@ def evaluate_rot_or_desiccation_risk(
         )
         desiccation_risk = 0.0
         if root_cold and solar_rad_wm2 >= 180.0:
-            solar_factor = clamp((solar_rad_wm2 - 150.0)450.0, 0.1, 1.0)
+            solar_factor = clamp((solar_rad_wm2 - 150.0) / 450.0, 0.1, 1.0)
             wind_factor = clamp(0.4 + wind_speed_ms * 0.15, 0.4, 1.2)
-            dry_factor = clamp((80.0 - rh_pct)40.0, 0.2, 1.0)
+            dry_factor = clamp((80.0 - rh_pct) / 40.0, 0.2, 1.0)
             desiccation_risk = solar_factor * wind_factor * dry_factor * 100.0
 
         fungal_rot = (
-            clamp(lwd_hours14.0, 0.0, 1.0)
+            clamp(lwd_hours / 14.0, 0.0, 1.0)
             * (1.0 if 10.0 <= temp_c <= 25.0 else 0.3)
             * 75.0
         )
@@ -984,14 +984,14 @@ def evaluate_rot_or_desiccation_risk(
     if 12.0 <= temp_c <= 26.0:
         temp_factor = 1.0
     elif 6.0 <= temp_c < 12.0:
-        temp_factor = (temp_c - 6.0)6.0
+        temp_factor = (temp_c - 6.0) / 6.0
     elif 26.0 < temp_c <= 32.0:
-        temp_factor = (32.0 - temp_c)6.0
+        temp_factor = (32.0 - temp_c) / 6.0
     else:
         temp_factor = 0.05
 
-    wetness_factor = clamp(lwd_hours14.0, 0.0, 1.0)
-    rh_factor = clamp((rh_pct - 75.0)25.0, 0.0, 0.3)
+    wetness_factor = clamp(lwd_hours / 14.0, 0.0, 1.0)
+    rh_factor = clamp((rh_pct - 75.0) / 25.0, 0.0, 0.3)
     risk_pct = round(
         clamp((wetness_factor + rh_factor) * temp_factor * stage_factor * 100.0, 0.0, 100.0),
         1,
@@ -1014,8 +1014,8 @@ def evaluate_early_pest_status(
     if gdd_6c < 80.0:
         return (
             "overwintering",
-            round(clamp((gdd_6c140.0) * 40.0, 0.0, 40.0), 1),
-            f"Overwintering stage ({round(gdd_6c, 1)}140 GDD6°C to spring emergence/migration).",
+            round(clamp((gdd_6c / 140.0) * 40.0, 0.0, 40.0), 1),
+            f"Overwintering stage ({round(gdd_6c, 1)}/140 GDD6°C to spring emergence/migration).",
         )
     if gdd_6c < 140.0:
         return (
@@ -1064,8 +1064,8 @@ def evaluate_mid_pest_status(
         if gdd_7c < 140.0:
             return (
                 "dormant_eggs",
-                round(clamp((gdd_7c140.0) * 30.0, 0.0, 30.0), 1),
-                f"Overwintering mite eggs on shoots ({round(gdd_7c, 1)}140 GDD7°C).",
+                round(clamp((gdd_7c / 140.0) * 30.0, 0.0, 30.0), 1),
+                f"Overwintering mite eggs on shoots ({round(gdd_7c, 1)}/140 GDD7°C).",
             )
         if gdd_7c <= 550.0 and vpd_val >= 1.1 and air_temp_c >= 18.0:
             return (
@@ -1083,8 +1083,8 @@ def evaluate_mid_pest_status(
     if gdd_7c < 165.0:
         return (
             "dormant_in_soil",
-            round(clamp((gdd_7c200.0) * 30.0, 0.0, 30.0), 1),
-            f"Pupating in soil ({round(gdd_7c, 1)}200 GDD7°C to adult emergence).",
+            round(clamp((gdd_7c / 200.0) * 30.0, 0.0, 30.0), 1),
+            f"Pupating in soil ({round(gdd_7c, 1)}/200 GDD7°C to adult emergence).",
         )
     if gdd_7c < 215.0:
         risk = 55.0 if soil_ready else 35.0
@@ -1132,8 +1132,8 @@ def evaluate_late_pest_status(
     if gdd_10c < 140.0:
         return (
             "pre_emergence",
-            round(clamp((gdd_10c140.0) * 25.0, 0.0, 25.0), 1),
-            f"Pre-flight thermal accumulation ({round(gdd_10c, 1)}140 GDD10°C).",
+            round(clamp((gdd_10c / 140.0) * 25.0, 0.0, 25.0), 1),
+            f"Pre-flight thermal accumulation ({round(gdd_10c, 1)}/140 GDD10°C).",
         )
     if gdd_10c < 290.0:
         return (

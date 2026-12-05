@@ -15,9 +15,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_WEATHER_HUB
+from .const import (
+    CONF_ENTRY_TYPE,
+    DOMAIN,
+    ENTRY_TYPE_MOS_SERVER,
+    ENTRY_TYPE_WEATHER_HUB,
+)
 from .coordinator import PlantBlockCoordinator, WeatherHubCoordinator
 from .entity import PlantMetricsBlockEntity, PlantMetricsWeatherHubEntity
+from .mos_client import (
+    MOS_BINARY_SENSORS,
+    MosBinarySensorSpec,
+    MosServerCoordinator,
+    PlantMetricsMosEntity,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -185,7 +196,12 @@ async def async_setup_entry(
     coordinator = hass.data[DOMAIN][entry.entry_id]
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_WEATHER_HUB)
 
-    if entry_type == ENTRY_TYPE_WEATHER_HUB:
+    if entry_type == ENTRY_TYPE_MOS_SERVER:
+        async_add_entities(
+            PlantMetricsMosBinarySensor(coordinator, spec)
+            for spec in MOS_BINARY_SENSORS
+        )
+    elif entry_type == ENTRY_TYPE_WEATHER_HUB:
         async_add_entities(
             PlantMetricsHubBinarySensor(coordinator, desc)
             for desc in HUB_BINARY_SENSORS
@@ -253,3 +269,29 @@ class PlantMetricsBlockBinarySensor(PlantMetricsBlockEntity, BinarySensorEntity)
         if not self.coordinator.data or not self.entity_description.attr_fn:
             return None
         return self.entity_description.attr_fn(self.coordinator.data)
+
+
+class PlantMetricsMosBinarySensor(PlantMetricsMosEntity, BinarySensorEntity):
+    """Binary sensor alert attached to Verification, Adverse Hazards, or Seasonal Outlook device."""
+
+    entity_description: MosBinarySensorSpec
+
+    def __init__(
+        self, coordinator: MosServerCoordinator, spec: MosBinarySensorSpec
+    ) -> None:
+        super().__init__(coordinator, spec.device_group, spec.key)
+        self.entity_description = spec
+
+    def _section_dict(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get(self.entity_description.section) or {}
+
+    @property
+    def is_on(self) -> bool | None:
+        val = self._section_dict().get(self.entity_description.value_key)
+        return bool(val) if val is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.attrs_fn is None:
+            return None
+        return self.entity_description.attrs_fn(self._section_dict())

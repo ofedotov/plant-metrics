@@ -3,10 +3,11 @@
     "step": {
       "user": {
         "title": "Plant & Orchard Metrics Setup",
-        "description": "Choose whether to add a Plant / Orchard Block (Hazelnut, Apple, Almond, Thuja, or Custom) or another Weather Station Hub.",
+        "description": "Choose whether to add a Plant / Orchard Block, a Weather Station Hub, or a MOS Weather & Hazard Forecast Server.",
         "menu_options": {
-          "plant_block": "Add Plant / Orchard Block (Hazelnut, Apple, Almond, Thuja)",
-          "weather_hub": "Add Weather Station Hub"
+          "plant_block": "Add Plant / Orchard Block (Hazelnut, Apple, Almond, Sweet Cherry, Thuja)",
+          "weather_hub": "Add Weather Station Hub",
+          "mos_server": "Add MOS Weather, Error & Hazard Forecast Server"
         }
       },
       "weather_hub": {
@@ -28,7 +29,7 @@
       },
       "plant_block": {
         "title": "Add Plant / Orchard Block (Step 1 of 2)",
-        "description": "Select the parent Weather Hub and the plant species/cultivar profile (Hazelnut, Apple, Almond, Thuja, or Custom).",
+        "description": "Select the parent Weather Hub and the plant species/cultivar profile (Hazelnut, Apple, Almond, Sweet Cherry, Thuja, or Custom).",
         "data": {
           "block_name": "Block / Zone Name",
           "weather_hub_entry_id": "Parent Weather Station Hub",
@@ -52,7 +53,39 @@
           "soil_temp_entity": "Root-Zone Soil Temperature Sensor (e.g., WN31/WH34)",
           "canopy_temp_entity": "Shaded Canopy Temperature Probe (e.g., WN31)"
         }
+      },
+      "mos_server": {
+        "title": "Connect to MOS Weather & Hazard Forecast Server",
+        "description": "Bind your local weather sensors so Home Assistant syncs live observations to the MOS forecast service and creates 4 separate devices: MOS Weather, Forecast Accuracy & Errors, Adverse Weather Hazards, and Seasonal Climate Outlook.",
+        "data": {
+          "site_name": "Site Name",
+          "mos_server_url": "MOS Server URL (e.g. http://agro-mos.local:8095)",
+          "mos_api_token": "API Token (optional)",
+          "mos_scan_interval_min": "Sync Interval (minutes)",
+          "temperature_entity": "Open-Field / Orchard Temperature Sensor",
+          "humidity_entity": "Open-Field / Orchard Humidity Sensor",
+          "primary_dewpoint_entity": "Open-Field / Orchard Dew Point Sensor",
+          "pressure_entity": "Barometric Pressure Sensor",
+          "wind_speed_entity": "Open-Field / Orchard Wind Speed Sensor",
+          "wind_gust_entity": "Open-Field / Orchard Wind Gust Sensor",
+          "primary_wind_dir_entity": "Open-Field / Orchard Wind Direction Sensor",
+          "solar_radiation_entity": "Solar Radiation Sensor",
+          "uv_entity": "UV Index Sensor",
+          "rain_daily_entity": "Open-Field Daily Rain Sensor",
+          "secondary_temp_entity": "Sheltered / Container Zone Temperature Sensor",
+          "secondary_humidity_entity": "Sheltered / Container Zone Humidity Sensor",
+          "secondary_wind_speed_entity": "Sheltered / Container Zone Wind Speed Sensor",
+          "secondary_wind_gust_entity": "Sheltered / Container Zone Wind Gust Sensor",
+          "secondary_soil_temp_entities": "Container / Substrate Temperature Probes",
+          "benchmark_weather_entity": "External Weather Entity for Fusion & Accuracy Benchmark"
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach MOS Forecast Server (/health check failed)."
+    },
+    "abort": {
+      "already_configured": "This MOS Forecast Server URL is already configured."
     }
   },
   "options": {
@@ -60,17 +93,28 @@
       "init": {
         "title": "Update Plant & Orchard Metrics Settings",
         "data": {
-          "site_name": "Weather Hub Name",
+          "site_name": "Site / Hub Name",
+          "mos_server_url": "MOS Server URL",
+          "mos_api_token": "API Token (optional)",
+          "mos_scan_interval_min": "Sync Interval (minutes)",
           "temperature_entity": "Outdoor Temperature Sensor",
           "humidity_entity": "Outdoor Humidity Sensor",
+          "primary_dewpoint_entity": "Open-Field Dew Point Sensor",
           "wind_speed_entity": "Wind Speed Sensor",
           "wind_gust_entity": "Wind Gust Sensor",
+          "primary_wind_dir_entity": "Open-Field Wind Direction Sensor",
           "solar_radiation_entity": "Solar Radiation / Illuminance Sensor",
           "pressure_entity": "Barometric Pressure Sensor",
           "rain_rate_entity": "Rain Rate Sensor",
           "rain_daily_entity": "Daily Rain Sensor",
           "uv_entity": "UV Index Sensor",
           "elevation": "Site Elevation (m)",
+          "secondary_temp_entity": "Sheltered / Container Zone Temperature Sensor",
+          "secondary_humidity_entity": "Sheltered / Container Zone Humidity Sensor",
+          "secondary_wind_speed_entity": "Sheltered / Container Zone Wind Speed Sensor",
+          "secondary_wind_gust_entity": "Sheltered / Container Zone Wind Gust Sensor",
+          "secondary_soil_temp_entities": "Container / Substrate Temperature Probes",
+          "benchmark_weather_entity": "External Weather Entity for Fusion & Benchmark",
           "primary_chill_target": "Primary Bud Chill Target (Utah CU)",
           "secondary_chill_target": "Pollinizer / Catkin Chill Target (Utah CU)",
           "gdd_base_temp": "GDD Base Temperature (°C)",
@@ -85,6 +129,74 @@
           "canopy_temp_entity": "Shaded Canopy Temperature Probe"
         }
       }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach MOS Forecast Server (/health check failed)."
+    }
+  },
+  "entity": {
+    "weather": {
+      "orchard_weather": { "name": "Open-Field / Orchard Forecast" },
+      "container_weather": { "name": "Sheltered / Container Zone Forecast" }
+    },
+    "sensor": {
+      "current_temp_error_24h_c": { "name": "Current Temp Error vs 24h Forecast" },
+      "last_night_tmin_error_c": { "name": "Last Night Tmin Error (Actual - Forecast)" },
+      "mae_temp_24h_7d_c": { "name": "Temp MAE (+24h, 7d Rolling)" },
+      "rmse_temp_24h_7d_c": { "name": "Temp RMSE (+24h, 7d Rolling)" },
+      "bias_temp_24h_7d_c": { "name": "Temp Bias (+24h, 7d Rolling)" },
+      "mae_temp_72h_7d_c": { "name": "Temp MAE (+72h, 7d Rolling)" },
+      "mae_tmin_7d_c": { "name": "Overnight Tmin MAE (7d Rolling)" },
+      "mae_wind_24h_7d_ms": { "name": "Wind Speed MAE (+24h, 7d Rolling)" },
+      "mae_container_soil_7d_c": { "name": "Container Substrate Temp MAE (7d Rolling)" },
+      "rain_brier_30d": { "name": "Rain Probability Brier Score (30d)" },
+      "p10_p90_coverage_7d_pct": { "name": "P10-P90 Confidence Coverage (7d)" },
+      "skill_vs_raw_nwp_pct": { "name": "Skill Gain vs Raw Global NWP" },
+      "skill_vs_google_pct": { "name": "Skill Gain vs External Weather Provider" },
+      "frost_prob_24h_pct": { "name": "Frost Risk 24h (< 0 °C)" },
+      "frost_prob_72h_pct": { "name": "Frost Risk 72h (< 0 °C)" },
+      "severe_frost_prob_72h_pct": { "name": "Severe Frost Risk 72h (<= -2 °C)" },
+      "orchard_min_temp_7d_c": { "name": "Open-Field Min Temp (Next 7d)" },
+      "orchard_min_wetbulb_72h_c": { "name": "Open-Field Min Wet-Bulb (Next 72h)" },
+      "container_pot_min_temp_72h_c": { "name": "Container Substrate Min Temp (Next 72h)" },
+      "container_pot_freeze_risk_pct": { "name": "Container Root-Zone Freeze Risk" },
+      "winter_desiccation_risk_pct": { "name": "Winter Desiccation & Sunscald Risk" },
+      "wind_hazard_risk_pct": { "name": "Strong Wind Hazard Risk" },
+      "max_wind_gust_72h_ms": { "name": "Peak Wind Gust (Next 72h)" },
+      "sukhovey_heat_risk_pct": { "name": "Dry Hot Wind & Heat Stress Risk" },
+      "max_vpd_72h_kpa": { "name": "Peak Air VPD (Next 72h)" },
+      "freezing_rain_glaze_risk_pct": { "name": "Freezing Rain / Glaze Ice Risk" },
+      "rain_sum_72h_mm": { "name": "Expected Rainfall (Next 72h)" },
+      "spray_window_hours_72h": { "name": "Suitable Foliar Spray Hours (Next 72h)" },
+      "convective_storm_risk_90m_pct": { "name": "Short-Range Storm / Squall Risk (0-90m)" },
+      "lightning_nearest_distance_km": { "name": "Nearest Lightning Strike Distance (Blitzortung)" },
+      "nowcast_rain_90m_mm": { "name": "Nowcast Expected Rain (Next 90m)" },
+      "nowcast_rain_eta_min": { "name": "Nowcast Rain / Storm Arrival ETA" },
+      "seasonal_3m_rain_p50_mm": { "name": "Seasonal Rain 3m Median (P50)" },
+      "seasonal_3m_rain_p10_mm": { "name": "Seasonal Rain 3m Dry Floor (P10)" },
+      "seasonal_6m_rain_p50_mm": { "name": "Seasonal Rain 6m Median (P50)" },
+      "seasonal_3m_drought_prob_pct": { "name": "Seasonal Drought Risk (Next 3m)" },
+      "seasonal_3m_wet_prob_pct": { "name": "Seasonal Above-Normal Rain Odds (Next 3m)" },
+      "seasonal_3m_et0_mm": { "name": "Seasonal Reference Evapotranspiration ET0 (Next 3m)" },
+      "seasonal_3m_water_balance_mm": { "name": "Seasonal Water Balance Rain - ET0 (Next 3m)" },
+      "seasonal_6m_water_balance_mm": { "name": "Seasonal Water Balance Rain - ET0 (Next 6m)" },
+      "seasonal_3m_temp_anom_c": { "name": "Seasonal Temperature Anomaly vs 30-Yr Norm (Next 3m)" }
+    },
+    "binary_sensor": {
+      "model_drift_alert": { "name": "Model Drift / Retrain Recommended" },
+      "frost_alert_72h": { "name": "Frost Warning (Next 72h)" },
+      "container_pot_freeze_alert": { "name": "Container Root-Zone Freeze Warning" },
+      "winter_desiccation_alert": { "name": "Winter Desiccation Warning" },
+      "strong_wind_alert": { "name": "Strong Wind / Squall Warning" },
+      "sukhovey_heat_alert": { "name": "Dry Hot Wind / Heat Stress Warning" },
+      "freezing_rain_glaze_alert": { "name": "Freezing Rain / Glaze Warning" },
+      "heavy_rain_alert": { "name": "Heavy Rain Warning" },
+      "storm_squall_nowcast_alert": { "name": "Approaching Thunderstorm / Squall Nowcast (0-90m)" },
+      "seasonal_drought_alert": { "name": "Seasonal Drought Warning (Next 3m)" }
+    },
+    "button": {
+      "refresh_forecasts": { "name": "Refresh MOS Forecasts Now" },
+      "retrain_mos_models": { "name": "Retrain MOS Models" }
     }
   }
 }
