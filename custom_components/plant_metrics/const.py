@@ -11,6 +11,7 @@ CONF_ENTRY_TYPE: Final = "entry_type"
 ENTRY_TYPE_WEATHER_HUB: Final = "weather_hub"
 ENTRY_TYPE_PLANT_BLOCK: Final = "plant_block"
 ENTRY_TYPE_ORCHARD_BLOCK: Final = "plant_block"
+ENTRY_TYPE_MOS_SERVER: Final = "mos_server"
 
 # Weather Hub Configuration Keys (Ecowitt / Weather Station Entities)
 CONF_SITE_NAME: Final = "site_name"
@@ -303,3 +304,24 @@ STAGE_GDD_THRESHOLDS_BY_SPECIES: Final[dict[str, dict[str, float]]] = {
 SERVICE_LOG_IRRIGATION: Final = "log_irrigation"
 SERVICE_RESET_WATER_BALANCE: Final = "reset_water_balance"
 SERVICE_RESET_SEASONAL_ACCUMULATORS: Final = "reset_seasonal_accumulators"
+
+# MOS Forecast, Verification, Hazard & Seasonal Server Configuration Keys
+CONF_MOS_SERVER_URL: Final = "mos_server_url"
+CONF_MOS_API_TOKEN: Final = "mos_api_token"
+CONF_MOS_SCAN_INTERVAL_MIN: Final = "mos_scan_interval_min"
+CONF_PRIMARY_DEWPOINT_ENTITY: Final = "primary_dewpoint_entity"
+CONF_PRIMARY_WIND_DIR_ENTITY: Final = "primary_wind_dir_entity"
+CONF_SECONDARY_TEMP_ENTITY: Final = "secondary_temp_entity"
+CONF_SECONDARY_HUMIDITY_ENTITY: Final = "secondary_humidity_entity"
+CONF_SECONDARY_WIND_SPEED_ENTITY: Final = "secondary_wind_speed_entity"
+CONF_SECONDARY_WIND_GUST_ENTITY: Final = "secondary_wind_gust_entity"
+CONF_SECONDARY_SOIL_TEMP_ENTITIES: Final = "secondary_soil_temp_entities"
+CONF_BENCHMARK_WEATHER_ENTITY: Final = "benchmark_weather_entity"
+
+DEFAULT_MOS_SERVER_URL: Final = "http://agro-mos.local:8095"
+DEFAULT_MOS_SCAN_INTERVAL_MIN: Final = 10
+
+MOS_DEVICE_WEATHER: Final = "mos_weather"
+MOS_DEVICE_VERIFICATION: Final = "mos_verification"
+MOS_DEVICE_HAZARDS: Final = "mos_hazards"
+MOS_DEVICE_SEASONAL: Final = "mos_seasonal"

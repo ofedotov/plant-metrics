@@ -6,8 +6,8 @@
   "dependencies": [],
   "documentation": "https://github.com/ofedotov/plant-metrics",
   "integration_type": "service",
-  "iot_class": "calculated",
+  "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ofedotov/plant-metrics/issues",
   "requirements": [],
-  "version": "1.2.1"
+  "version": "1.3.0"
 }

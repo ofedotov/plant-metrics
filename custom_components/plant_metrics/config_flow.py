@@ -9,9 +9,11 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     CONF_AVAILABLE_WATER_CAPACITY_MM_M,
+    CONF_BENCHMARK_WEATHER_ENTITY,
     CONF_BLOCK_NAME,
     CONF_CANOPY_AREA_M2,
     CONF_CANOPY_TEMP_ENTITY,
@@ -21,14 +23,24 @@ from .const import (
     CONF_GDD_UPPER_TEMP,
     CONF_HUMIDITY_ENTITY,
     CONF_IRRIGATION_EFFICIENCY,
+    CONF_MOS_API_TOKEN,
+    CONF_MOS_SCAN_INTERVAL_MIN,
+    CONF_MOS_SERVER_URL,
     CONF_PLANT_PROFILE,
     CONF_PLANTS_COUNT,
     CONF_PRESSURE_ENTITY,
     CONF_PRIMARY_CHILL_TARGET,
+    CONF_PRIMARY_DEWPOINT_ENTITY,
+    CONF_PRIMARY_WIND_DIR_ENTITY,
     CONF_RAIN_DAILY_ENTITY,
     CONF_RAIN_RATE_ENTITY,
     CONF_ROOT_DEPTH_MM,
     CONF_SECONDARY_CHILL_TARGET,
+    CONF_SECONDARY_HUMIDITY_ENTITY,
+    CONF_SECONDARY_SOIL_TEMP_ENTITIES,
+    CONF_SECONDARY_TEMP_ENTITY,
+    CONF_SECONDARY_WIND_GUST_ENTITY,
+    CONF_SECONDARY_WIND_SPEED_ENTITY,
     CONF_SITE_NAME,
     CONF_SOIL_MOISTURE_ENTITIES,
     CONF_SOIL_TEMP_ENTITY,
@@ -41,8 +53,11 @@ from .const import (
     DEFAULT_AWC_MM_M,
     DEFAULT_ELEVATION,
     DEFAULT_IRRIGATION_EFFICIENCY,
+    DEFAULT_MOS_SCAN_INTERVAL_MIN,
+    DEFAULT_MOS_SERVER_URL,
     DEFAULT_PLANTS_COUNT,
     DOMAIN,
+    ENTRY_TYPE_MOS_SERVER,
     ENTRY_TYPE_PLANT_BLOCK,
     ENTRY_TYPE_WEATHER_HUB,
 )
@@ -302,6 +317,141 @@ def _build_block_details_schema(defaults: dict[str, Any]) -> vol.Schema:
     return vol.Schema(fields)
 
 
+def _detect_mos_defaults(
+    hass: HomeAssistant, entries: list[config_entries.ConfigEntry]
+) -> dict[str, Any]:
+    """Auto-discover MOS sensor defaults from existing Weather Hub / Plant Block entries and weather entities."""
+    defaults: dict[str, Any] = _detect_weather_station_defaults(hass)
+    hubs = [e for e in entries if e.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_WEATHER_HUB]
+    blocks = [e for e in entries if e.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_PLANT_BLOCK]
+
+    if hubs:
+        h0 = {**hubs[0].data, **hubs[0].options}
+        for key in (
+            CONF_TEMP_ENTITY,
+            CONF_HUMIDITY_ENTITY,
+            CONF_PRESSURE_ENTITY,
+            CONF_WIND_SPEED_ENTITY,
+            CONF_WIND_GUST_ENTITY,
+            CONF_SOLAR_RAD_ENTITY,
+            CONF_UV_ENTITY,
+            CONF_RAIN_DAILY_ENTITY,
+        ):
+            if h0.get(key):
+                defaults[key] = h0[key]
+
+    if len(hubs) >= 2:
+        h1 = {**hubs[1].data, **hubs[1].options}
+        mapping = (
+            (CONF_TEMP_ENTITY, CONF_SECONDARY_TEMP_ENTITY),
+            (CONF_HUMIDITY_ENTITY, CONF_SECONDARY_HUMIDITY_ENTITY),
+            (CONF_WIND_SPEED_ENTITY, CONF_SECONDARY_WIND_SPEED_ENTITY),
+            (CONF_WIND_GUST_ENTITY, CONF_SECONDARY_WIND_GUST_ENTITY),
+        )
+        for src_k, dst_k in mapping:
+            if h1.get(src_k):
+                defaults[dst_k] = h1[src_k]
+
+    soil_eids: list[str] = []
+    for blk in blocks:
+        bcfg = {**blk.data, **blk.options}
+        st_eid = bcfg.get(CONF_SOIL_TEMP_ENTITY)
+        if st_eid and st_eid not in soil_eids:
+            soil_eids.append(st_eid)
+    if soil_eids:
+        defaults[CONF_SECONDARY_SOIL_TEMP_ENTITIES] = soil_eids
+
+    weather_eids = [st.entity_id for st in hass.states.async_all("weather")]
+    preferred_w = next((w for w in weather_eids if "google" in w.lower()), None)
+    if preferred_w:
+        defaults[CONF_BENCHMARK_WEATHER_ENTITY] = preferred_w
+    elif weather_eids:
+        defaults[CONF_BENCHMARK_WEATHER_ENTITY] = weather_eids[0]
+
+    return defaults
+
+
+def _build_mos_server_schema(defaults: dict[str, Any]) -> vol.Schema:
+    """Build voluptuous schema for configuring a MOS Forecast & Hazard Server."""
+    sens_sel = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+    sens_multi_sel = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="sensor", multiple=True)
+    )
+    weather_sel = selector.EntitySelector(selector.EntitySelectorConfig(domain="weather"))
+
+    def opt_ent(key: str, sel: Any) -> tuple[Any, Any]:
+        val = defaults.get(key)
+        if val:
+            return (vol.Optional(key, default=val), sel)
+        return (vol.Optional(key), sel)
+
+    fields: dict[Any, Any] = {
+        vol.Required(
+            CONF_SITE_NAME, default=defaults.get(CONF_SITE_NAME, "Orchard")
+        ): selector.TextSelector(),
+        vol.Required(
+            CONF_MOS_SERVER_URL,
+            default=defaults.get(CONF_MOS_SERVER_URL, DEFAULT_MOS_SERVER_URL),
+        ): selector.TextSelector(),
+        vol.Optional(
+            CONF_MOS_API_TOKEN, default=defaults.get(CONF_MOS_API_TOKEN, "")
+        ): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        ),
+        vol.Optional(
+            CONF_MOS_SCAN_INTERVAL_MIN,
+            default=defaults.get(CONF_MOS_SCAN_INTERVAL_MIN, DEFAULT_MOS_SCAN_INTERVAL_MIN),
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=2,
+                max=60,
+                step=1,
+                unit_of_measurement="min",
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        ),
+    }
+
+    for key in (
+        CONF_TEMP_ENTITY,
+        CONF_HUMIDITY_ENTITY,
+        CONF_PRIMARY_DEWPOINT_ENTITY,
+        CONF_PRESSURE_ENTITY,
+        CONF_WIND_SPEED_ENTITY,
+        CONF_WIND_GUST_ENTITY,
+        CONF_PRIMARY_WIND_DIR_ENTITY,
+        CONF_SOLAR_RAD_ENTITY,
+        CONF_UV_ENTITY,
+        CONF_RAIN_DAILY_ENTITY,
+        CONF_SECONDARY_TEMP_ENTITY,
+        CONF_SECONDARY_HUMIDITY_ENTITY,
+        CONF_SECONDARY_WIND_SPEED_ENTITY,
+        CONF_SECONDARY_WIND_GUST_ENTITY,
+    ):
+        fk, fs = opt_ent(key, sens_sel)
+        fields[fk] = fs
+
+    fk_soil, fs_soil = opt_ent(CONF_SECONDARY_SOIL_TEMP_ENTITIES, sens_multi_sel)
+    fields[fk_soil] = fs_soil
+
+    fk_w, fs_w = opt_ent(CONF_BENCHMARK_WEATHER_ENTITY, weather_sel)
+    fields[fk_w] = fs_w
+
+    return vol.Schema(fields)
+
+
+async def _validate_mos_server_connection(hass: HomeAssistant, url: str) -> None:
+    """Verify reachability of the remote Agro Weather MOS service /health endpoint."""
+    session = async_get_clientsession(hass)
+    clean_url = url.rstrip("/")
+    async with session.get(f"{clean_url}/health", timeout=15) as resp:
+        if resp.status != 200:
+            raise RuntimeError(f"HTTP {resp.status}")
+        data = await resp.json()
+        if data.get("status") != "ok":
+            raise RuntimeError("Unhealthy status")
+
+
 class PlantMetricsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Plant & Orchard Metrics."""
 
@@ -322,14 +472,44 @@ class PlantMetricsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Initial step: if a Weather Hub exists, show menu; otherwise configure Weather Hub first."""
+        """Initial step: choose Weather Hub, Plant Block, or MOS Forecast & Hazard Server."""
         hubs = self._get_weather_hub_entries()
-        if not hubs:
-            return await self.async_step_weather_hub()
-
+        menu = ["plant_block", "weather_hub", "mos_server"] if hubs else ["weather_hub", "mos_server"]
         return self.async_show_menu(
             step_id="user",
-            menu_options=["plant_block", "weather_hub"],
+            menu_options=menu,
+        )
+
+    async def async_step_mos_server(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Configure a remote MOS Weather, Verification, Hazard & Seasonal Forecast Server."""
+        errors: dict[str, str] = {}
+        defaults = _detect_mos_defaults(self.hass, self._async_current_entries())
+
+        if user_input is not None:
+            clean_url = str(user_input[CONF_MOS_SERVER_URL]).strip().rstrip("/")
+            user_input[CONF_MOS_SERVER_URL] = clean_url
+            try:
+                await _validate_mos_server_connection(self.hass, clean_url)
+            except Exception:
+                errors["base"] = "cannot_connect"
+            else:
+                await self.async_set_unique_id(f"mos_{clean_url.lower()}")
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title=f"{user_input[CONF_SITE_NAME]} MOS Forecast",
+                    data={
+                        **user_input,
+                        CONF_ENTRY_TYPE: ENTRY_TYPE_MOS_SERVER,
+                    },
+                )
+            defaults.update(user_input)
+
+        return self.async_show_form(
+            step_id="mos_server",
+            data_schema=_build_mos_server_schema(defaults),
+            errors=errors,
         )
 
     async def async_step_weather_hub(
@@ -448,13 +628,27 @@ class PlantMetricsOptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Manage options."""
-        if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-
+        errors: dict[str, str] = {}
         merged = {**self._entry.data, **self._entry.options}
         entry_type = merged.get(CONF_ENTRY_TYPE, ENTRY_TYPE_WEATHER_HUB)
 
-        if entry_type == ENTRY_TYPE_WEATHER_HUB:
+        if user_input is not None:
+            if entry_type == ENTRY_TYPE_MOS_SERVER:
+                clean_url = str(user_input[CONF_MOS_SERVER_URL]).strip().rstrip("/")
+                user_input[CONF_MOS_SERVER_URL] = clean_url
+                try:
+                    await _validate_mos_server_connection(self.hass, clean_url)
+                except Exception:
+                    errors["base"] = "cannot_connect"
+                else:
+                    return self.async_create_entry(title="", data=user_input)
+                merged.update(user_input)
+            else:
+                return self.async_create_entry(title="", data=user_input)
+
+        if entry_type == ENTRY_TYPE_MOS_SERVER:
+            schema = _build_mos_server_schema(merged)
+        elif entry_type == ENTRY_TYPE_WEATHER_HUB:
             default_elev = (
                 float(self.hass.config.elevation)
                 if self.hass and self.hass.config.elevation is not None
@@ -464,4 +658,4 @@ class PlantMetricsOptionsFlowHandler(config_entries.OptionsFlow):
         else:
             schema = _build_block_details_schema(merged)
 
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

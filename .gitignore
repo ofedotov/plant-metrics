@@ -20,5 +20,9 @@ venv/
 .vscode/
 .agents/
 fields.md
+irrigation.md
+agroplan_2027.md
+weather_data/
+agro_weather_mos/
 
 

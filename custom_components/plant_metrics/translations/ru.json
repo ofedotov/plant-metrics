@@ -1,0 +1,202 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Настройка Plant & Orchard Metrics",
+        "description": "Выберите добавление садового блока, метеохаба или сервера локального MOS-прогноза и опасных явлений.",
+        "menu_options": {
+          "plant_block": "Добавить блок культур (Фундук, Яблоня, Миндаль, Черешня, Туя)",
+          "weather_hub": "Добавить хаб метеостанции",
+          "mos_server": "Подключить сервер MOS-прогноза, ошибок и опасных явлений"
+        }
+      },
+      "weather_hub": {
+        "title": "Настройка хаба метеостанции",
+        "description": "Привяжите датчики метеостанции для расчёта психрометрии, PAR/DLI, FAO-56 ET0, окон опрыскивания и увлажнённости листа.",
+        "data": {
+          "site_name": "Название метеохаба",
+          "temperature_entity": "Датчик температуры воздуха",
+          "humidity_entity": "Датчик влажности воздуха",
+          "wind_speed_entity": "Датчик скорости ветра",
+          "wind_gust_entity": "Датчик порывов ветра",
+          "solar_radiation_entity": "Датчик солнечной радиации / освещённости",
+          "pressure_entity": "Датчик атмосферного давления",
+          "rain_rate_entity": "Датчик интенсивности дождя",
+          "rain_daily_entity": "Датчик суточных осадков",
+          "uv_entity": "Датчик УФ-индекса",
+          "elevation": "Высота участка над уровнем моря (м)"
+        }
+      },
+      "plant_block": {
+        "title": "Добавление блока культур (Шаг 1 из 2)",
+        "description": "Выберите родительский метеохаб и профиль вида / сорта культуры.",
+        "data": {
+          "block_name": "Название блока / зоны",
+          "weather_hub_entry_id": "Родительский хаб метеостанции",
+          "plant_profile": "Вид и сортовой профиль культуры"
+        }
+      },
+      "plant_block_details": {
+        "title": "Агрономические параметры и датчики блока (Шаг 2 из 2)",
+        "description": "Настройте пороги охлаждения и САТ (GDD), параметры кроны и корнеобитаемого слоя, а также датчики почвы и кроны.",
+        "data": {
+          "primary_chill_target": "Цель охлаждения основных почек (Utah CU)",
+          "secondary_chill_target": "Цель охлаждения опылителя / серёжек (Utah CU)",
+          "gdd_base_temp": "Базовая температура GDD (°C)",
+          "gdd_upper_temp": "Верхний порог GDD (°C)",
+          "canopy_area_m2": "Средняя площадь проекции кроны (м²)",
+          "plants_count": "Количество растений / деревьев в блоке",
+          "root_depth_mm": "Эффективная глубина корнеобитаемого слоя (мм)",
+          "available_water_capacity_mm_m": "Доступная влагоёмкость почвы (мм/м)",
+          "irrigation_efficiency": "Коэффициент эффективности полива",
+          "soil_moisture_entities": "Датчики влажности почвы",
+          "soil_temp_entity": "Датчик температуры корнеобитаемого слоя",
+          "canopy_temp_entity": "Датчик температуры в тени кроны"
+        }
+      },
+      "mos_server": {
+        "title": "Подключение к серверу MOS-прогноза и опасных явлений",
+        "description": "Привяжите локальные датчики — Home Assistant будет передавать фактические показания на MOS-сервер и создаст 4 отдельных устройства: Погода MOS, Ошибки прогнозов, Опасные явления и Сезонный климат.",
+        "data": {
+          "site_name": "Название участка",
+          "mos_server_url": "URL MOS-сервера (напр. http://agro-mos.local:8095)",
+          "mos_api_token": "API токен (опционально)",
+          "mos_scan_interval_min": "Интервал синхронизации (мин)",
+          "temperature_entity": "Температура воздуха — открытый участок / сад",
+          "humidity_entity": "Влажность воздуха — открытый участок / сад",
+          "primary_dewpoint_entity": "Точка росы — открытый участок / сад",
+          "pressure_entity": "Атмосферное давление",
+          "wind_speed_entity": "Скорость ветра — открытый участок / сад",
+          "wind_gust_entity": "Порывы ветра — открытый участок / сад",
+          "primary_wind_dir_entity": "Направление ветра — открытый участок / сад",
+          "solar_radiation_entity": "Солнечная радиация",
+          "uv_entity": "УФ-индекс",
+          "rain_daily_entity": "Суточные осадки — открытый участок",
+          "secondary_temp_entity": "Температура — защищённая / контейнерная зона",
+          "secondary_humidity_entity": "Влажность — защищённая / контейнерная зона",
+          "secondary_wind_speed_entity": "Скорость ветра — защищённая / контейнерная зона",
+          "secondary_wind_gust_entity": "Порывы ветра — защищённая / контейнерная зона",
+          "secondary_soil_temp_entities": "Датчики температуры субстрата / контейнеров",
+          "benchmark_weather_entity": "Внешний погодный провайдер для слияния и сравнения точности"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось подключиться к MOS-серверу (/health недоступен)."
+    },
+    "abort": {
+      "already_configured": "Этот URL MOS-сервера уже настроен."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Обновление настроек Plant & Orchard Metrics",
+        "data": {
+          "site_name": "Название участка / хаба",
+          "mos_server_url": "URL MOS-сервера",
+          "mos_api_token": "API токен (опционально)",
+          "mos_scan_interval_min": "Интервал синхронизации (мин)",
+          "temperature_entity": "Датчик температуры воздуха",
+          "humidity_entity": "Датчик влажности воздуха",
+          "primary_dewpoint_entity": "Датчик точки росы (открытый участок)",
+          "wind_speed_entity": "Датчик скорости ветра",
+          "wind_gust_entity": "Датчик порывов ветра",
+          "primary_wind_dir_entity": "Датчик направления ветра",
+          "solar_radiation_entity": "Датчик солнечной радиации / освещённости",
+          "pressure_entity": "Датчик атмосферного давления",
+          "rain_rate_entity": "Датчик интенсивности дождя",
+          "rain_daily_entity": "Датчик суточных осадков",
+          "uv_entity": "Датчик УФ-индекса",
+          "elevation": "Высота участка (м)",
+          "secondary_temp_entity": "Температура — защищённая / контейнерная зона",
+          "secondary_humidity_entity": "Влажность — защищённая / контейнерная зона",
+          "secondary_wind_speed_entity": "Скорость ветра — защищённая / контейнерная зона",
+          "secondary_wind_gust_entity": "Порывы ветра — защищённая / контейнерная зона",
+          "secondary_soil_temp_entities": "Датчики температуры субстрата / контейнеров",
+          "benchmark_weather_entity": "Внешний погодный провайдер для сравнения точности",
+          "primary_chill_target": "Цель охлаждения основных почек (Utah CU)",
+          "secondary_chill_target": "Цель охлаждения опылителя / серёжек (Utah CU)",
+          "gdd_base_temp": "Базовая температура GDD (°C)",
+          "gdd_upper_temp": "Верхний порог GDD (°C)",
+          "canopy_area_m2": "Средняя площадь проекции кроны (м²)",
+          "plants_count": "Количество растений / деревьев в блоке",
+          "root_depth_mm": "Эффективная глубина корнеобитаемого слоя (мм)",
+          "available_water_capacity_mm_m": "Доступная влагоёмкость почвы (мм/м)",
+          "irrigation_efficiency": "Коэффициент эффективности полива",
+          "soil_moisture_entities": "Датчики влажности почвы",
+          "soil_temp_entity": "Датчик температуры корнеобитаемого слоя",
+          "canopy_temp_entity": "Датчик температуры в тени кроны"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось подключиться к MOS-серверу (/health недоступен)."
+    }
+  },
+  "entity": {
+    "weather": {
+      "orchard_weather": { "name": "Прогноз: Открытый участок / Сад" },
+      "container_weather": { "name": "Прогноз: Защищённая / Контейнерная зона" }
+    },
+    "sensor": {
+      "current_temp_error_24h_c": { "name": "Текущая ошибка температуры (факт − прогноз 24ч)" },
+      "last_night_tmin_error_c": { "name": "Ошибка ночного минимума Tmin (факт − прогноз)" },
+      "mae_temp_24h_7d_c": { "name": "MAE температуры (+24ч, за 7 дней)" },
+      "rmse_temp_24h_7d_c": { "name": "RMSE температуры (+24ч, за 7 дней)" },
+      "bias_temp_24h_7d_c": { "name": "Смещение (Bias) температуры (+24ч, за 7 дней)" },
+      "mae_temp_72h_7d_c": { "name": "MAE температуры (+72ч, за 7 дней)" },
+      "mae_tmin_7d_c": { "name": "MAE ночного минимума Tmin (за 7 дней)" },
+      "mae_wind_24h_7d_ms": { "name": "MAE скорости ветра (+24ч, за 7 дней)" },
+      "mae_container_soil_7d_c": { "name": "MAE температуры субстрата в контейнерах (7 дн)" },
+      "rain_brier_30d": { "name": "Индекс Брайера по осадкам (за 30 дней)" },
+      "p10_p90_coverage_7d_pct": { "name": "Покрытие интервала P10–P90 (за 7 дней)" },
+      "skill_vs_raw_nwp_pct": { "name": "Выигрыш точности к глобальной модели NWP" },
+      "skill_vs_google_pct": { "name": "Выигрыш точности к внешнему провайдеру" },
+      "frost_prob_24h_pct": { "name": "Риск заморозка 24ч (< 0 °C)" },
+      "frost_prob_72h_pct": { "name": "Риск заморозка 72ч (< 0 °C)" },
+      "severe_frost_prob_72h_pct": { "name": "Риск сильного заморозка 72ч (<= -2 °C)" },
+      "orchard_min_temp_7d_c": { "name": "Мин. температура воздуха (7 дней)" },
+      "orchard_min_wetbulb_72h_c": { "name": "Мин. температура влажного термометра (72ч)" },
+      "container_pot_min_temp_72h_c": { "name": "Мин. температура субстрата в контейнерах (72ч)" },
+      "container_pot_freeze_risk_pct": { "name": "Риск промерзания контейнеров" },
+      "winter_desiccation_risk_pct": { "name": "Риск зимнего иссушения и солнечных ожогов" },
+      "wind_hazard_risk_pct": { "name": "Риск опасного ветра / шквалов" },
+      "max_wind_gust_72h_ms": { "name": "Макс. порывы ветра (72ч)" },
+      "sukhovey_heat_risk_pct": { "name": "Риск суховея и теплового стресса" },
+      "max_vpd_72h_kpa": { "name": "Пиковый дефицит упругости пара VPD (72ч)" },
+      "freezing_rain_glaze_risk_pct": { "name": "Риск ледяного дождя и гололеда" },
+      "rain_sum_72h_mm": { "name": "Ожидаемые осадки (72ч)" },
+      "spray_window_hours_72h": { "name": "Окна для опрыскивания (часов за 72ч)" },
+      "convective_storm_risk_90m_pct": { "name": "Риск грозы / ливня / шквала (0–90 мин)" },
+      "lightning_nearest_distance_km": { "name": "Ближайший разряд молнии Blitzortung" },
+      "nowcast_rain_90m_mm": { "name": "Осадки по наукасту (ближ. 90 мин)" },
+      "nowcast_rain_eta_min": { "name": "Время до начала дождя / грозы (ETA)" },
+      "seasonal_3m_rain_p50_mm": { "name": "Сезонные осадки 3 мес. — медиана (P50)" },
+      "seasonal_3m_rain_p10_mm": { "name": "Сезонные осадки 3 мес. — сухой сценарий (P10)" },
+      "seasonal_6m_rain_p50_mm": { "name": "Сезонные осадки 6 мес. — медиана (P50)" },
+      "seasonal_3m_drought_prob_pct": { "name": "Риск сезонной засухи (ближ. 3 мес.)" },
+      "seasonal_3m_wet_prob_pct": { "name": "Вероятность влажного сезона (ближ. 3 мес.)" },
+      "seasonal_3m_et0_mm": { "name": "Сезонная испаряемость ET0 (ближ. 3 мес.)" },
+      "seasonal_3m_water_balance_mm": { "name": "Водный баланс сезона Осадки − ET0 (3 мес.)" },
+      "seasonal_6m_water_balance_mm": { "name": "Водный баланс сезона Осадки − ET0 (6 мес.)" },
+      "seasonal_3m_temp_anom_c": { "name": "Температурная аномалия к 30-летней норме (3 мес.)" }
+    },
+    "binary_sensor": {
+      "model_drift_alert": { "name": "Дрейф модели (рекомендуется переобучение)" },
+      "frost_alert_72h": { "name": "Угроза заморозков (72ч)" },
+      "container_pot_freeze_alert": { "name": "Угроза промерзания контейнеров" },
+      "winter_desiccation_alert": { "name": "Угроза зимнего иссушения хвойных" },
+      "strong_wind_alert": { "name": "Угроза сильного ветра / шквалов" },
+      "sukhovey_heat_alert": { "name": "Угроза суховея / жары" },
+      "freezing_rain_glaze_alert": { "name": "Угроза ледяного дождя / гололеда" },
+      "heavy_rain_alert": { "name": "Угроза сильного ливня" },
+      "storm_squall_nowcast_alert": { "name": "Приближение грозы / шквала (0–90 мин)" },
+      "seasonal_drought_alert": { "name": "Угроза сезонной засухи (ближ. 3 мес.)" }
+    },
+    "button": {
+      "refresh_forecasts": { "name": "Обновить MOS-прогноз сейчас" },
+      "retrain_mos_models": { "name": "Переобучить модели MOS" }
+    }
+  }
+}

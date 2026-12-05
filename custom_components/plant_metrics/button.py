@@ -7,9 +7,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_PLANT_BLOCK
+from .const import (
+    CONF_ENTRY_TYPE,
+    DOMAIN,
+    ENTRY_TYPE_MOS_SERVER,
+    ENTRY_TYPE_PLANT_BLOCK,
+    MOS_DEVICE_VERIFICATION,
+)
 from .coordinator import PlantBlockCoordinator
 from .entity import PlantMetricsBlockEntity
+from .mos_client import MosServerCoordinator, PlantMetricsMosEntity
 
 
 async def async_setup_entry(
@@ -17,8 +24,18 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Plant & Orchard Metrics button entities for Plant Blocks."""
-    if entry.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_PLANT_BLOCK:
+    """Set up Plant & Orchard Metrics button entities."""
+    entry_type = entry.data.get(CONF_ENTRY_TYPE)
+    if entry_type == ENTRY_TYPE_MOS_SERVER:
+        mos_coord: MosServerCoordinator = hass.data[DOMAIN][entry.entry_id]
+        async_add_entities(
+            [
+                PlantMetricsRefreshMosForecastsButton(mos_coord),
+                PlantMetricsRetrainMosModelsButton(mos_coord),
+            ]
+        )
+        return
+    if entry_type != ENTRY_TYPE_PLANT_BLOCK:
         return
     coordinator: PlantBlockCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
@@ -28,6 +45,30 @@ async def async_setup_entry(
             PlantMetricsResetSeasonalAccumulatorsButton(coordinator),
         ]
     )
+
+
+class PlantMetricsRefreshMosForecastsButton(PlantMetricsMosEntity, ButtonEntity):
+    """Trigger immediate NWP + Super-Ensemble forecast refresh on the MOS server."""
+
+    _attr_icon = "mdi:cloud-refresh"
+
+    def __init__(self, coordinator: MosServerCoordinator) -> None:
+        super().__init__(coordinator, MOS_DEVICE_VERIFICATION, "refresh_forecasts")
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_trigger_refresh()
+
+
+class PlantMetricsRetrainMosModelsButton(PlantMetricsMosEntity, ButtonEntity):
+    """Trigger full LightGBM Quantile MOS model retraining on the MOS server."""
+
+    _attr_icon = "mdi:brain"
+
+    def __init__(self, coordinator: MosServerCoordinator) -> None:
+        super().__init__(coordinator, MOS_DEVICE_VERIFICATION, "retrain_mos_models")
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_trigger_retrain()
 
 
 class PlantMetricsLogRecommendedIrrigationButton(
